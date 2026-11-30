@@ -1830,124 +1830,125 @@ function saveBaseObject_(obj, callback) {
         //otherwise execute save operation
         else {
             //save base object if any
-            saveBaseObject_.call(self, e.target, function(err, result) {
-                if (err) {
-                    callback.call(self, err);
-                    return;
-                }
-                //if result is defined
-                if (result!==undefined)
-                //sync original object
-                    _.assign(e.target, result);
-                //get db context
-                var db = self.context.db;
-                //create insert query
-                var target = self.cast(e.target, e.state);
-                var q = null, key = target[self.primaryKey];
-                if (e.state===1)
-                    //create insert statement
-                    q = QueryUtils.insert(target).into(self.sourceAdapter);
-                else
-                {
-                    //create update statement
-                    if (key)
-                        delete target[self.primaryKey];
-                    if (Object.keys(target).length>0)
-                        q = QueryUtils.update(self.sourceAdapter).set(target).where(self.primaryKey).equal(e.target[self.primaryKey]);
-                    else
-                        //object does not have any properties other than primary key. do nothing
-                        q = new EmptyQueryExpression();
-                }
-                if (q instanceof EmptyQueryExpression) {
-                    if (key)
-                        target[self.primaryKey] = key;
-                    //get updated object
-                    self.recast(e.target, target, function(err) {
-                        if (err) {
-                            //and return error
-                            callback.call(self, err);
-                        }
-                        else {
-                            //execute after update events
-                            self.emit('after.save',e, function(err) {
-                                //and return
-                                return callback.call(self, err, e.target);
-                            });
-                        }
-                    });
-                }
-                else {
-                    var pm = e.model.field(self.primaryKey), nextIdentity, adapter = e.model.sourceAdapter;
-                    if (_.isNil(pm)) {
-                        return callback(new DataError('EMODEL','The primary key of the specified cannot be found',null, e.model.name))
+            saveBaseObject_.call(self, e.target, function (err, result) {
+                try {
+                    if (err) {
+                        callback.call(self, err);
+                        return;
                     }
-                    //search if adapter has a nextIdentity function (also primary key must be a counter and state equal to insert)
-                    if (pm.type === 'Counter' && typeof db.nextIdentity === 'function' && e.state===1) {
-                        nextIdentity = db.nextIdentity;
-                    }
+                    //if result is defined
+                    if (result !== undefined)
+                        //sync original object
+                        _.assign(e.target, result);
+                    //get db context
+                    var db = self.context.db;
+                    //create insert query
+                    var target = self.cast(e.target, e.state);
+                    var q = null, key = target[self.primaryKey];
+                    if (e.state === 1)
+                        //create insert statement
+                        q = QueryUtils.insert(target).into(self.sourceAdapter);
                     else {
-                        //otherwise use a dummy nextIdentity function
-                        nextIdentity = function(a, b, callback) { return callback(); }
+                        //create update statement
+                        if (key)
+                            delete target[self.primaryKey];
+                        if (Object.keys(target).length > 0)
+                            q = QueryUtils.update(self.sourceAdapter).set(target).where(self.primaryKey).equal(e.target[self.primaryKey]);
+                        else
+                            //object does not have any properties other than primary key. do nothing
+                            q = new EmptyQueryExpression();
                     }
-                    nextIdentity.call(db, adapter, pm.name, function(err, insertedId) {
-                        if (err) { return callback.call(self, err); }
-                        if (insertedId) {
-                            //get object to insert
-                            if (q.$insert) {
-                                var o = q.$insert[adapter];
-                                if (o) {
-                                    //set the generated primary key
-                                    o[pm.name] = insertedId;
-                                }
-                            }
-                        }
-                        db.execute(q, null, function(err, result) {
+                    if (q instanceof EmptyQueryExpression) {
+                        if (key)
+                            target[self.primaryKey] = key;
+                        //get updated object
+                        self.recast(e.target, target, function (err) {
                             if (err) {
+                                //and return error
                                 callback.call(self, err);
-                            }
-                            else {
-                                if (key)
-                                    target[self.primaryKey] = key;
-                                //get updated object
-                                self.recast(e.target, target, function(err) {
-                                    if (err) {
-                                        callback.call(self, err);
-                                    }
-                                    else {
-                                        if (pm.type==='Counter' && typeof db.nextIdentity !== 'function' && e.state===1) {
-                                            //if data adapter contains lastIdentity function
-                                            var lastIdentity = db.lastIdentity || function(lastCallback) {
-                                                    if (_.isNil(result))
-                                                        lastCallback(null, { insertId: null});
-                                                    lastCallback(null, result);
-                                                };
-                                            lastIdentity.call(db, function(err, lastResult) {
-                                                if (lastResult)
-                                                    if (lastResult.insertId)
-                                                        e.target[self.primaryKey] = lastResult.insertId;
-                                                //raise after save listeners
-                                                self.emit('after.save',e, function(err) {
-                                                    //invoke callback
-                                                    callback.call(self, err, e.target);
-                                                });
-                                            });
-                                        }
-                                        else {
-                                            //raise after save listeners
-                                            self.emit('after.save',e, function(err) {
-                                                self.removeListener('after.save', DataObjectAssociationListener.prototype.afterSave);
-                                                self.removeListener('after.save', ZeroOrOneMultiplicityListener.prototype.afterSave);
-                                                self.removeListener('after.save', DataNestedObjectListener.prototype.afterSave);
-                                                //invoke callback
-                                                callback.call(self, err, e.target);
-                                            });
-                                        }
-                                    }
+                            } else {
+                                //execute after update events
+                                self.emit('after.save', e, function (err) {
+                                    //and return
+                                    return callback.call(self, err, e.target);
                                 });
                             }
                         });
-                    });
+                    } else {
+                        var pm = e.model.field(self.primaryKey), nextIdentity, adapter = e.model.sourceAdapter;
+                        if (_.isNil(pm)) {
+                            return callback(new DataError('EMODEL', 'The primary key of the specified cannot be found', null, e.model.name))
+                        }
+                        //search if adapter has a nextIdentity function (also primary key must be a counter and state equal to insert)
+                        if (pm.type === 'Counter' && typeof db.nextIdentity === 'function' && e.state === 1) {
+                            nextIdentity = db.nextIdentity;
+                        } else {
+                            //otherwise use a dummy nextIdentity function
+                            nextIdentity = function (a, b, callback) {
+                                return callback();
+                            }
+                        }
+                        nextIdentity.call(db, adapter, pm.name, function (err, insertedId) {
+                            if (err) {
+                                return callback.call(self, err);
+                            }
+                            if (insertedId) {
+                                //get object to insert
+                                if (q.$insert) {
+                                    var o = q.$insert[adapter];
+                                    if (o) {
+                                        //set the generated primary key
+                                        o[pm.name] = insertedId;
+                                    }
+                                }
+                            }
+                            db.execute(q, null, function (err, result) {
+                                if (err) {
+                                    callback.call(self, err);
+                                } else {
+                                    if (key)
+                                        target[self.primaryKey] = key;
+                                    //get updated object
+                                    self.recast(e.target, target, function (err) {
+                                        if (err) {
+                                            callback.call(self, err);
+                                        } else {
+                                            if (pm.type === 'Counter' && typeof db.nextIdentity !== 'function' && e.state === 1) {
+                                                //if data adapter contains lastIdentity function
+                                                var lastIdentity = db.lastIdentity || function (lastCallback) {
+                                                    if (_.isNil(result))
+                                                        lastCallback(null, {insertId: null});
+                                                    lastCallback(null, result);
+                                                };
+                                                lastIdentity.call(db, function (err, lastResult) {
+                                                    if (lastResult)
+                                                        if (lastResult.insertId)
+                                                            e.target[self.primaryKey] = lastResult.insertId;
+                                                    //raise after save listeners
+                                                    self.emit('after.save', e, function (err) {
+                                                        //invoke callback
+                                                        callback.call(self, err, e.target);
+                                                    });
+                                                });
+                                            } else {
+                                                //raise after save listeners
+                                                self.emit('after.save', e, function (err) {
+                                                    self.removeListener('after.save', DataObjectAssociationListener.prototype.afterSave);
+                                                    self.removeListener('after.save', ZeroOrOneMultiplicityListener.prototype.afterSave);
+                                                    self.removeListener('after.save', DataNestedObjectListener.prototype.afterSave);
+                                                    //invoke callback
+                                                    callback.call(self, err, e.target);
+                                                });
+                                            }
+                                        }
+                                    });
+                                }
+                            });
+                        });
 
+                    }
+                } catch (err) {
+                    return callback(err);
                 }
             });
         }
