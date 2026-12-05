@@ -2,7 +2,7 @@ import {TestUtils} from './adapter/TestUtils';
 import { TestApplication2 } from './TestApplication';
 import { DataContext } from '../types';
 import { DataConfigurationStrategy } from '../data-configuration';
-import { round, count } from '@themost/query';
+import {round, count, anyOf} from '@themost/query';
 
 describe('ClosureParser', () => {
 
@@ -132,6 +132,54 @@ describe('ClosureParser', () => {
             for (const item of items) {
                 expect(item.customer).toBeTruthy();
                 expect(item.customer.address).toBeTruthy();
+            }
+        });
+    });
+
+    it('should use nested expand with anyOf', async () => {
+        await TestUtils.executeInTransaction(context, async () => {
+            const items = await context.model('Order').select((x: any) => {
+                return {
+                    id: x.id,
+                    customer: x.customer,
+                    country: x.customer.address.addressCountry,
+                    orderDate: x.orderDate,
+                    productName: x.orderedItem.name,
+                    productPrice: x.orderedItem.price
+                }
+            }).expand(
+                anyOf((x: any) => x.customer).select((x: any) => {
+                    return {
+                        id: x.id,
+                        familyName: x.familyName,
+                        givenName: x.givenName
+                    }
+                }).expand((x: any) => x.address)
+            ).silent().take(10).getItems();
+            expect(Array.isArray(items)).toBeTruthy();
+            expect(items.length).toBeTruthy();
+            for (const item of items) {
+                expect(item.customer).toBeTruthy();
+                expect(typeof item.customer.address).toEqual('object');
+            }
+        });
+    });
+
+    it('should use expand with selecting child field', async () => {
+        await TestUtils.executeInTransaction(context, async () => {
+            const items = await context.model('Order').select((x: any) => {
+                return {
+                    orderDate: x.orderDate,
+                    productName: x.orderedItem.name,
+                    productPrice: x.orderedItem.price
+                }
+            }).expand(
+                (x) => x.customer
+            ).silent().take(10).getItems();
+            expect(Array.isArray(items)).toBeTruthy();
+            expect(items.length).toBeTruthy();
+            for (const item of items) {
+                expect(item.customer).toBeTruthy();
             }
         });
     });
