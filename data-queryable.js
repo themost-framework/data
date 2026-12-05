@@ -6,7 +6,7 @@ var {TextUtils} = require('@themost/common');
 var {DataMappingExtender} = require('./data-mapping-extensions');
 var {DataAssociationMapping} = require('./types');
 var {DataError, Args} = require('@themost/common');
-var {QueryField, Expression, MethodCallExpression} = require('@themost/query');
+var {QueryField, Expression, MethodCallExpression, OpenDataQuery, OpenDataQueryFormatter} = require('@themost/query');
 var {QueryEntity} = require('@themost/query');
 var {QueryUtils} = require('@themost/query');
 var Q = require('q');
@@ -15,6 +15,7 @@ var { DataAttributeResolver } = require('./data-attribute-resolver');
 var { DataExpandResolver } = require('./data-expand-resolver');
 var {instanceOf} = require('./instance-of');
 var { DataValueResolver } = require('./data-value-resolver');
+var { beforeExecute: beforeExecuteExpand, afterExecute: afterExecuteExpand } = require('./OnBeforeExpandMissingAttribute');
 
 /**
  * @param {DataQueryable} target 
@@ -157,7 +158,13 @@ function DataQueryable(model) {
         return q;
     }, configurable:false, enumerable:false});
 
-    this.query
+    if (m) {
+        // register a before execute listener to ensure that expandable fields are always selected
+        const beforeExecuteEventEmitters = m.listeners('before.execute');
+        if (beforeExecuteEventEmitters.indexOf(beforeExecuteExpand) === -1) {
+            m.once('before.execute', beforeExecuteExpand).once('after.execute', afterExecuteExpand);
+        }
+    }
 
     Object.defineProperty(this, 'model', { get: function() {
         return m;
@@ -2402,6 +2409,14 @@ DataQueryable.prototype.expand = function(attr) {
             query.resolvingJoinMember.unsubscribe(onResolvingJoinMember);
         }
         return this;
+    }
+    if (attr instanceof OpenDataQuery) {
+        const options = new OpenDataQueryFormatter().formatSelect(attr);
+        const { $collection: name } = attr;
+        arg = [{
+            name,
+            options
+        }];
     }
 
     if (_.isNil(arg)) {

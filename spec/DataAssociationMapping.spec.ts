@@ -1,6 +1,7 @@
 import { resolve } from 'path';
 import { DataContext } from '../index';
 import { TestApplication, TestApplication2 } from './TestApplication';
+import {TestUtils} from './adapter/TestUtils';
 
 describe('DataAssociationMapping', () => {
     let app: TestApplication2;
@@ -197,6 +198,21 @@ describe('DataAssociationMapping', () => {
         for (const item of items) {
             expect(Array.isArray(item.groups)).toBeTruthy();
         }
+    });
+
+    it('should use expand expression without selecting child field', async () => {
+        await TestUtils.executeInTransaction(context, async () => {
+            const items = await context.model('Order').select(
+                'orderDate',
+                'orderedItem/name as productName',
+                'orderedItem/price as productPrice'
+            ).expand('customer').silent().take(10).getItems();
+            expect(Array.isArray(items)).toBeTruthy();
+            expect(items.length).toBeTruthy();
+            for (const item of items) {
+                expect(item.customer).toBeTruthy();
+            }
+        });
     });
 
     
