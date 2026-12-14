@@ -1,6 +1,4 @@
 // MOST Web Framework 2.0 Codename Blueshift BSD-3-Clause license Copyright (c) 2017-2022, THEMOST LP All rights reserved
-var Q = require('q');
-var _ = require('lodash');
 var {DataError} = require('@themost/common');
 var {DataObjectJunction} = require('./data-object-junction');
 require('@themost/promise-sequence');
@@ -25,10 +23,10 @@ ZeroOrOneMultiplicityListener.prototype.afterSave = function(event, callback) {
  * @return {Promise<void>}
  */
 ZeroOrOneMultiplicityListener.prototype.afterSaveAsync = function(event) {
-    return Q.Promise(function(resolve, reject) {
+    return new Promise(function(resolve, reject) {
         // get attributes that defines an zero or one multiplicity association
         // with this context model
-        var attributes = _.filter(event.model.attributes, function(attribute) {
+        var attributes = event.model.attributes.filter(function(attribute) {
             if (Object.prototype.hasOwnProperty.call(event.target, attribute.name) === false) {
                 return false;
             }
@@ -46,9 +44,9 @@ ZeroOrOneMultiplicityListener.prototype.afterSaveAsync = function(event) {
             // do nothing
             return resolve();
         }
-        var sources = _.map(attributes, function(attribute) {
+        var sources = attributes.map(function(attribute) {
             return function() {
-                return Q.Promise(function(_resolve, _reject) {
+                return new Promise(function(_resolve, _reject) {
                     // exclude readonly attributes
                     if (Object.prototype.hasOwnProperty.call(attribute, 'readonly')) {
                         if (attribute.readonly) {
