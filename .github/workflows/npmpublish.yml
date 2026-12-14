@@ -16,7 +16,7 @@ jobs:
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org/
-      - run: npm ci
+      - run: npm ci --legacy-peer-deps --log-level=error
       - run: npm publish
         env:
           NODE_AUTH_TOKEN: ${{secrets.npm_token}}
